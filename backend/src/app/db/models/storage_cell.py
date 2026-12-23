@@ -22,9 +22,11 @@ class StorageCell(Base):
     x: Mapped[int] = mapped_column()
     y: Mapped[int] = mapped_column()
     cell_type: Mapped[CellType] = mapped_column(
-        Enum(CellType),
+        Enum(
+            CellType,
+            values_callable=lambda cell_type: [t.value for t in cell_type]
+        ),
         default=CellType.FLOOR,
-        values_callable=lambda cell_type: [t.value for t in cell_type]
     )
     is_blocked: Mapped[bool] = mapped_column(default=False)
 
