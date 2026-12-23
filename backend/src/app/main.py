@@ -1,12 +1,37 @@
-from fastapi import FastAPI
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, Depends
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.db.session import engine, get_db_session
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    yield
+    await engine.dispose()
+
 
 app = FastAPI(
     title="Warehouse Simulator API",
-    description="Backend for AGV warehouse simulation",
-    version="0.1.0",
+    lifespan=lifespan,
 )
 
 
 @app.get("/health")
-async def health_check() -> dict[str, str]:
+async def health_check():
     return {"status": "ok"}
+
+
+@app.get("/health/db")
+async def database_health(
+    session: AsyncSession = Depends(
+        get_db_session),
+):
+    result = await session.execute(text("SELECT 1"))
+
+    return {
+        "database": "connected",
+        "result": result.scalar_one(),
+    }
