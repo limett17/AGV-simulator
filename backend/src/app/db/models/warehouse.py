@@ -1,0 +1,30 @@
+from datetime import datetime
+from typing import TYPE_CHECKING
+
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy import DateTime, CheckConstraint
+from sqlalchemy.sql import func
+
+from app.db.base import Base
+if TYPE_CHECKING:
+    from app.db.models.storage_cell import StorageCell
+
+
+class Warehouse(Base):
+    __tablename__ = 'warehouse'
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column()
+    width: Mapped[int] = mapped_column()
+    height: Mapped[int] = mapped_column()
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    cells: Mapped[list["StorageCell"]] = relationship(
+        "StorageCell",
+        back_populates='warehouse',
+        cascade="all, delete-orphan"
+    )
+
+    __table_args__ = (
+        CheckConstraint("width > 0"),
+        CheckConstraint("height > 0"),
+    )
