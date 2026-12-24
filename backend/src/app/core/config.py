@@ -4,6 +4,10 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     DATABASE_URL: str
 
+    MAX_WAREHOUSE_WIDTH: int
+    MAX_WAREHOUSE_HEIGHT: int
+    MAX_WAREHOUSE_CELLS: int
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
