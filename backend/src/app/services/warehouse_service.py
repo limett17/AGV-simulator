@@ -13,15 +13,12 @@ class WarehouseService:
                          height: int,
                          name: str | None = None
                          ) -> Warehouse:
-        obj = Warehouse(
+        warehouse = Warehouse(
             width=width,
             height=height,
             name=name,
         )
-        cells = WarehouseGenerator(
-            width=width,
-            height=height
-        ).generate_cells()
-        obj.cells = cells
-        self.session.add(obj)
-        return obj
+        cells = WarehouseGenerator(width, height).generate_cells()
+        warehouse.cells = cells
+        self.session.add(warehouse)
+        return warehouse
