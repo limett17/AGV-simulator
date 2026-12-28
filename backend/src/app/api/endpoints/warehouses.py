@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies.warehouse import WarehouseServiceDep
@@ -21,6 +21,22 @@ async def create_warehouse(
             name=data.name,
             width=data.width,
             height=data.height
+        )
+
+    return warehouse
+
+
+@router.get("/{warehouse_id}", response_model=WarehouseResponse)
+async def get_warehouse(
+    warehouse_id: int,
+    service: WarehouseServiceDep,
+):
+    warehouse = await service.get_warehouse(warehouse_id)
+
+    if warehouse is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Warehouse not found",
         )
 
     return warehouse
