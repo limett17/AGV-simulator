@@ -3,6 +3,7 @@ from datetime import datetime
 from pydantic import BaseModel, Field, ConfigDict, model_validator
 
 from app.core.config import settings
+from app.db.models.storage_cell import CellType
 
 
 class WarehouseCreate(BaseModel):
@@ -22,6 +23,16 @@ class WarehouseCreate(BaseModel):
         return self
 
 
+class StorageCellResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    x: int
+    y: int
+    cell_type: CellType
+    is_blocked: bool
+
+
 class WarehouseResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -30,3 +41,5 @@ class WarehouseResponse(BaseModel):
     width: int
     height: int
     created_at: datetime
+    cells: list[StorageCellResponse]
+
