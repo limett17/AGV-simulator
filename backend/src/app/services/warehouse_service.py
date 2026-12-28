@@ -41,3 +41,13 @@ class WarehouseService:
         )
 
         return result.scalar_one_or_none()
+
+    async def delete_warehouse(self, warehouse_id: int) -> bool:
+        warehouse = await self.get_warehouse(warehouse_id)
+
+        if warehouse is None:
+            return False
+
+        await self.session.delete(warehouse)
+        return True
+
