@@ -6,11 +6,13 @@ from app.db.models import Warehouse, StorageCell
 from app.services.warehouse_service import WarehouseService
 
 
-def test_create_warehouse():
+@pytest.mark.asyncio
+async def test_create_warehouse():
     session = Mock()
+    session.flush = AsyncMock()
     service = WarehouseService(session)
 
-    warehouse = service.create_warehouse(
+    warehouse = await service.create_warehouse(
         name="Test warehouse",
         width=2,
         height=3,
@@ -27,6 +29,7 @@ def test_create_warehouse():
     assert all(isinstance(cell, StorageCell) for cell in warehouse.cells)
 
     session.add.assert_called_once_with(warehouse)
+    session.flush.assert_awaited_once()
 
 
 @pytest.mark.asyncio
