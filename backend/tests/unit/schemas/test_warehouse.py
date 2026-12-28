@@ -32,17 +32,25 @@ def test_warehouse_create_with_invalid_width():
 
 
 def test_warehouse_create_model_validator(monkeypatch):
-    monkeypatch.setattr(settings, "MAX_WAREHOUSE_WIDTH", 10)
-    monkeypatch.setattr(settings, "MAX_WAREHOUSE_HEIGHT", 10)
+    width = settings.MAX_WAREHOUSE_WIDTH
+    height = settings.MAX_WAREHOUSE_HEIGHT
+
+    assert width * height > 1, "Test requires warehouse dimensions > 1"
+
+    monkeypatch.setattr(
+        settings,
+        "MAX_WAREHOUSE_CELLS",
+        width * height - 1,
+    )
 
     with pytest.raises(ValidationError) as error:
         WarehouseCreate(
             name="Test warehouse",
-            width=20,
-            height=20,
+            width=width,
+            height=height,
         )
 
-    assert "warehouse is too big" in str(error.value)
+    assert "warehouse is too big" in str(error.value).lower()
 
 
 def test_warehouse_response_from_orm():

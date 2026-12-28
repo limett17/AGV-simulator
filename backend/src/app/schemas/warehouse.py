@@ -13,7 +13,7 @@ class WarehouseCreate(BaseModel):
 
     @model_validator(mode='after')
     def check_surface(self) -> "WarehouseCreate":
-        if self.width * self.height > settings.MAX_WAREHOUSE_WIDTH * settings.MAX_WAREHOUSE_HEIGHT:
+        if self.width * self.height > settings.MAX_WAREHOUSE_CELLS:
             raise ValueError(
                 f"The warehouse is too big."
                 f"Max width is {settings.MAX_WAREHOUSE_WIDTH} and"
