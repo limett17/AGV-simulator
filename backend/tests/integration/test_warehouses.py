@@ -1,7 +1,8 @@
+import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
-from app.db.models import Warehouse
+from app.db.models import Warehouse, StorageCell
 
 
 async def test_create_warehouse(client, db_session):
@@ -38,3 +39,46 @@ async def test_create_warehouse(client, db_session):
 
     assert len(warehouse.cells) == 6
 
+
+@pytest.mark.asyncio
+async def test_get_warehouse(client, db_session):
+    warehouse = Warehouse(
+        name="Test warehouse",
+        width=2,
+        height=2,
+    )
+
+    warehouse.cells = [
+        StorageCell(x=0, y=0),
+        StorageCell(x=0, y=1),
+        StorageCell(x=1, y=0),
+        StorageCell(x=1, y=1),
+    ]
+
+    db_session.add(warehouse)
+    await db_session.flush()
+
+    warehouse_id = warehouse.id
+
+    response = await client.get(f"/warehouses/{warehouse_id}")
+
+    assert response.status_code == 200
+
+    data = response.json()
+
+    assert data["id"] == warehouse_id
+    assert data["name"] == "Test warehouse"
+    assert data["width"] == 2
+    assert data["height"] == 2
+
+    assert len(data["cells"]) == 4
+
+
+@pytest.mark.asyncio
+async def test_get_warehouse_not_found(client):
+    response = await client.get("/warehouses/999999")
+
+    assert response.status_code == 404
+    assert response.json() == {
+        "detail": "Warehouse not found"
+    }
