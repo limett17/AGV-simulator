@@ -6,6 +6,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.session import engine, get_db_session
 
+from app.api.endpoints.warehouses import router as warehouses_router
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -35,3 +37,5 @@ async def database_health(
         "database": "connected",
         "result": result.scalar_one(),
     }
+
+app.include_router(warehouses_router)
