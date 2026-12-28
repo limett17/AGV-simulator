@@ -10,20 +10,28 @@ class WarehouseService:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
 
-    def create_warehouse(self,
-                         width: int,
-                         height: int,
-                         name: str | None = None
-                         ) -> Warehouse:
-        warehouse = Warehouse(
+    async def create_warehouse(
+            self,
+            width: int,
+            height: int,
+            name: str,
+    ) -> Warehouse:
+        obj = Warehouse(
             width=width,
             height=height,
             name=name,
         )
-        cells = WarehouseGenerator(width, height).generate_cells()
-        warehouse.cells = cells
-        self.session.add(warehouse)
-        return warehouse
+
+        cells = WarehouseGenerator(
+            width=width,
+            height=height,
+        ).generate_cells()
+
+        obj.cells = cells
+        self.session.add(obj)
+
+        await self.session.flush()
+        return obj
 
     async def get_warehouse(self, warehouse_id: int) -> Warehouse | None:
         result = await self.session.execute(
