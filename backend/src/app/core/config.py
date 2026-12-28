@@ -3,7 +3,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
     DATABASE_URL: str
-    TEST_DATABASE_URL: str
+    TEST_DATABASE_URL: str | None = None
 
     MAX_WAREHOUSE_WIDTH: int
     MAX_WAREHOUSE_HEIGHT: int
