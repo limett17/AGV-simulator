@@ -8,10 +8,9 @@ class WarehouseGenerator:
         self.height = height
 
     def generate_cells(self) -> list[StorageCell]:
+        """ Генерирует список клеток склада. """
         return [
-            StorageCell(
-                x=x,
-                y=y,
-            )
-            for x in range(self.width) for y in range(self.height)
+            StorageCell(x=x, y=y)
+            for x in range(self.width)
+            for y in range(self.height)
         ]
