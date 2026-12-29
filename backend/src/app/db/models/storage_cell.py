@@ -9,6 +9,7 @@ from app.db.base import Base
 if TYPE_CHECKING:
     from app.db.models.rack import Rack
     from app.db.models.warehouse import Warehouse
+    from app.db.models.warehouse_point import WarehousePoint
 
 
 class CellType(enum.Enum):
@@ -56,6 +57,14 @@ class StorageCell(Base):
     rack: Mapped["Rack | None"] = relationship(
         "Rack",
         back_populates="cells",
+    )
+
+    # Points are overlays on passable map cells; they do not block navigation.
+    # The database FK performs cascading deletes when a map cell is removed.
+    points: Mapped[list["WarehousePoint"]] = relationship(
+        "WarehousePoint",
+        back_populates="grid_cell",
+        passive_deletes="all",
     )
 
     __table_args__ = (
