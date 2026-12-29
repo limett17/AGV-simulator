@@ -7,7 +7,8 @@ from sqlalchemy.sql import func
 
 from app.db.base import Base
 if TYPE_CHECKING:
-    from app.db.models.storage_cell import StorageCell
+    from app.db.models import StorageCell
+    from app.db.models import Rack
 
 
 class Warehouse(Base):
@@ -20,6 +21,12 @@ class Warehouse(Base):
 
     cells: Mapped[list["StorageCell"]] = relationship(
         "StorageCell",
+        back_populates='warehouse',
+        cascade="all, delete-orphan"
+    )
+
+    racks: Mapped[list["Rack"]] = relationship(
+        "Rack",
         back_populates='warehouse',
         cascade="all, delete-orphan"
     )
