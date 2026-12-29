@@ -9,6 +9,8 @@ from app.db.models import (
     RackSlot,
     StorageCell,
     Warehouse,
+    WarehousePoint,
+    WarehousePointType,
 )  # noqa: F401 - register ORM models
 from app.db.session import get_db_session
 from app.main import app
