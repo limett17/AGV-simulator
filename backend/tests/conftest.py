@@ -7,6 +7,8 @@ from app.db.base import Base
 from app.db.models import (
     Rack,
     RackSlot,
+    Robot,
+    RobotStatus,
     StorageCell,
     Warehouse,
     WarehousePoint,
