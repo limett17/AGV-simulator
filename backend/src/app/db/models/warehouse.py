@@ -9,6 +9,7 @@ from app.db.base import Base
 
 if TYPE_CHECKING:
     from app.db.models.rack import Rack
+    from app.db.models.robot import Robot
     from app.db.models.storage_cell import StorageCell
     from app.db.models.warehouse_point import WarehousePoint
 
@@ -42,6 +43,13 @@ class Warehouse(Base):
         "WarehousePoint",
         back_populates="warehouse",
         cascade="all, delete-orphan",
+    )
+
+    robots: Mapped[list["Robot"]] = relationship(
+        "Robot",
+        back_populates="warehouse",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
     )
 
     __table_args__ = (

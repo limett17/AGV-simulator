@@ -3,6 +3,7 @@ from .storage_cell import StorageCell, CellType
 from .rack import Rack
 from .rack_slot import RackSlot
 from .warehouse_point import WarehousePoint, WarehousePointType
+from .robot import Robot, RobotStatus
 
 __all__ = [
     "Warehouse",
@@ -12,4 +13,6 @@ __all__ = [
     "RackSlot",
     "WarehousePoint",
     "WarehousePointType",
+    "Robot",
+    "RobotStatus",
 ]
