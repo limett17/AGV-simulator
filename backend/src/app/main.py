@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db.session import engine, get_db_session
 
 from app.api.endpoints.warehouses import router as warehouses_router
+from app.api.endpoints.racks import router as racks_router
 
 
 @asynccontextmanager
@@ -39,3 +40,4 @@ async def database_health(
     }
 
 app.include_router(warehouses_router)
+app.include_router(racks_router)
