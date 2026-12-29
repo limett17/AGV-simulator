@@ -4,7 +4,12 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 from app.core.config import settings
 from app.db.base import Base
-from app.db.models import StorageCell, Warehouse  # noqa: F401 - register ORM models
+from app.db.models import (
+    Rack,
+    RackSlot,
+    StorageCell,
+    Warehouse,
+)  # noqa: F401 - register ORM models
 from app.db.session import get_db_session
 from app.main import app
 
