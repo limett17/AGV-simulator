@@ -5,6 +5,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.endpoints.racks import router as racks_router
+from app.api.endpoints.robots import router as robots_router
 from app.api.endpoints.warehouse_points import router as warehouse_points_router
 from app.api.endpoints.warehouses import router as warehouses_router
 from app.db.session import engine, get_db_session
@@ -41,3 +42,5 @@ async def database_health(
 app.include_router(warehouses_router)
 app.include_router(racks_router)
 app.include_router(warehouse_points_router)
+
+app.include_router(robots_router)
