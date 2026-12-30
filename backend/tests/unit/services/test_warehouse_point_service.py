@@ -233,12 +233,12 @@ async def test_delete_point_deletes_point_without_cargo():
     point = SimpleNamespace(id=30)
     session = make_session()
     session.execute.return_value = scalar_result(make_warehouse())
-    session.scalar.side_effect = [point, None]
+    session.scalar.side_effect = [point, None, None]
 
     response = await WarehousePointService(session).delete_point(1, 30)
 
     assert response is True
-    assert session.scalar.await_count == 2
+    assert session.scalar.await_count == 3
     session.delete.assert_awaited_once_with(point)
     session.flush.assert_awaited_once()
 
@@ -248,7 +248,7 @@ async def test_delete_point_rejects_point_with_cargo():
     point = SimpleNamespace(id=30)
     session = make_session()
     session.execute.return_value = scalar_result(make_warehouse())
-    session.scalar.side_effect = [point, 501]
+    session.scalar.side_effect = [point, 501, None]
 
     with pytest.raises(WarehousePointInUseError):
         await WarehousePointService(session).delete_point(1, 30)
@@ -281,3 +281,17 @@ async def test_delete_point_raises_when_warehouse_not_found():
 
     session.scalar.assert_not_awaited()
     session.delete.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_delete_point_rejects_point_referenced_by_task_history():
+    point = SimpleNamespace(id=30)
+    session = make_session()
+    session.execute.return_value = scalar_result(make_warehouse())
+    session.scalar.side_effect = [point, None, 777]
+
+    with pytest.raises(WarehousePointInUseError):
+        await WarehousePointService(session).delete_point(1, 30)
+
+    session.delete.assert_not_awaited()
+    session.flush.assert_not_awaited()

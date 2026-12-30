@@ -67,50 +67,40 @@ async def test_get_warehouse_not_found():
 
 
 @pytest.mark.asyncio
-async def test_delete_warehouse_deletes_cargos_before_warehouse():
+async def test_delete_warehouse_deletes_task_history_and_cargos_before_warehouse():
     warehouse = Warehouse(
         id=1,
         name="Test warehouse",
         width=2,
         height=2,
     )
-    cargo_1 = Mock()
-    cargo_2 = Mock()
-    events: list[tuple[str, object | None]] = []
-
-    async def record_delete(obj):
-        events.append(("delete", obj))
-
-    async def record_flush():
-        events.append(("flush", None))
+    events: list[str] = []
 
     session = Mock()
     session.execute = AsyncMock()
-    session.scalars = AsyncMock(return_value=[cargo_1, cargo_2])
-    session.delete = AsyncMock(side_effect=record_delete)
-    session.flush = AsyncMock(side_effect=record_flush)
+    session.delete = AsyncMock(side_effect=lambda obj: events.append("delete_warehouse"))
+    session.flush = AsyncMock(side_effect=lambda: events.append("flush"))
 
     warehouse_result = Mock()
     warehouse_result.scalar_one_or_none.return_value = warehouse
-    session.execute.return_value = warehouse_result
+    session.execute.side_effect = [warehouse_result, Mock(), Mock()]
 
     service = WarehouseService(session)
     response = await service.delete_warehouse(warehouse_id=1)
 
     assert response is True
-    session.execute.assert_awaited_once()
-    session.scalars.assert_awaited_once()
+    assert session.execute.await_count == 3
+    executed_statements = [call.args[0] for call in session.execute.await_args_list]
+    assert executed_statements[1].table.name == "delivery_task"
+    assert executed_statements[2].table.name == "cargo"
+    assert session.delete.await_count == 1
+    session.delete.assert_awaited_once_with(warehouse)
     session.flush.assert_awaited_once()
-    assert events == [
-        ("delete", cargo_1),
-        ("delete", cargo_2),
-        ("flush", None),
-        ("delete", warehouse),
-    ]
+    assert events == ["flush", "delete_warehouse"]
 
 
 @pytest.mark.asyncio
-async def test_delete_warehouse_without_cargos():
+async def test_delete_warehouse_without_inventory_still_clears_children():
     warehouse = Warehouse(
         id=1,
         name="Test warehouse",
@@ -120,19 +110,18 @@ async def test_delete_warehouse_without_cargos():
 
     session = Mock()
     session.execute = AsyncMock()
-    session.scalars = AsyncMock(return_value=[])
     session.delete = AsyncMock()
     session.flush = AsyncMock()
 
     warehouse_result = Mock()
     warehouse_result.scalar_one_or_none.return_value = warehouse
-    session.execute.return_value = warehouse_result
+    session.execute.side_effect = [warehouse_result, Mock(), Mock()]
 
     service = WarehouseService(session)
     response = await service.delete_warehouse(warehouse_id=1)
 
     assert response is True
-    session.scalars.assert_awaited_once()
+    assert session.execute.await_count == 3
     session.flush.assert_awaited_once()
     session.delete.assert_awaited_once_with(warehouse)
 
@@ -141,7 +130,6 @@ async def test_delete_warehouse_without_cargos():
 async def test_delete_warehouse_not_found():
     session = Mock()
     session.execute = AsyncMock()
-    session.scalars = AsyncMock()
     session.delete = AsyncMock()
     session.flush = AsyncMock()
 
@@ -154,6 +142,5 @@ async def test_delete_warehouse_not_found():
 
     assert response is False
     session.execute.assert_awaited_once()
-    session.scalars.assert_not_awaited()
     session.delete.assert_not_awaited()
     session.flush.assert_not_awaited()

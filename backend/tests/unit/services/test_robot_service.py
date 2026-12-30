@@ -7,6 +7,7 @@ from app.db.models import CellType, RobotStatus, Warehouse
 from app.services.robot_service import (
     RobotAlreadyAtPositionError,
     RobotBusyError,
+    RobotInUseError,
     RobotPositionCellNotFoundError,
     RobotPositionOutOfBoundsError,
     RobotPositionUnavailableError,
@@ -266,6 +267,7 @@ async def test_delete_robot_deletes_idle_robot():
         scalar_result(make_warehouse()),
         scalar_result(robot),
     ]
+    session.scalar.side_effect = [None, None]
 
     response = await RobotService(session).delete_robot(1, 3)
 
@@ -315,3 +317,37 @@ async def test_delete_robot_raises_when_warehouse_not_found():
 
     assert session.execute.await_count == 1
     session.delete.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_delete_robot_rejects_robot_referenced_by_task_history():
+    robot = SimpleNamespace(id=3, status=RobotStatus.IDLE)
+    session = make_session()
+    session.execute.side_effect = [
+        scalar_result(make_warehouse()),
+        scalar_result(robot),
+    ]
+    session.scalar.side_effect = [None, 55]
+
+    with pytest.raises(RobotInUseError):
+        await RobotService(session).delete_robot(1, 3)
+
+    session.delete.assert_not_awaited()
+    session.flush.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_delete_robot_rejects_robot_carrying_cargo():
+    robot = SimpleNamespace(id=3, status=RobotStatus.IDLE)
+    session = make_session()
+    session.execute.side_effect = [
+        scalar_result(make_warehouse()),
+        scalar_result(robot),
+    ]
+    session.scalar.side_effect = [101, None]
+
+    with pytest.raises(RobotInUseError):
+        await RobotService(session).delete_robot(1, 3)
+
+    session.delete.assert_not_awaited()
+    session.flush.assert_not_awaited()

@@ -7,6 +7,7 @@ from app.db.models import CellType, Warehouse
 from app.services.rack_service import (
     RackAreaUnavailableError,
     RackOutOfBoundsError,
+    RackInUseError,
     RackService,
     WarehouseNotFoundError,
 )
@@ -27,6 +28,7 @@ def scalars_result(values):
 def make_session():
     session = Mock()
     session.execute = AsyncMock()
+    session.scalar = AsyncMock()
     session.scalars = AsyncMock()
     session.get = AsyncMock()
     session.add = Mock()
@@ -238,6 +240,8 @@ async def test_delete_rack_releases_map_cells_and_deletes_rack():
     rack = SimpleNamespace(id=50, cells=cells, slots=[])
     session = make_session()
     session.execute.side_effect = [scalar_result(warehouse), scalar_result(rack)]
+    session.scalar.side_effect = [None, None]
+    session.scalars.return_value = scalars_result([])
 
     response = await RackService(session).delete_rack(1, 50)
 
@@ -275,3 +279,19 @@ async def test_delete_rack_raises_when_warehouse_does_not_exist():
 
     assert session.execute.await_count == 1
     session.delete.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_delete_rack_rejects_slots_referenced_by_task_history():
+    warehouse = make_warehouse()
+    rack = SimpleNamespace(id=50, cells=[], slots=[])
+    session = make_session()
+    session.execute.side_effect = [scalar_result(warehouse), scalar_result(rack)]
+    session.scalar.side_effect = [None, 777]
+    session.scalars.return_value = scalars_result([])
+
+    with pytest.raises(RackInUseError):
+        await RackService(session).delete_rack(1, 50)
+
+    session.delete.assert_not_awaited()
+    session.flush.assert_not_awaited()
