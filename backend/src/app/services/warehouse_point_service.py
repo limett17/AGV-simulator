@@ -4,6 +4,7 @@ from sqlalchemy.orm import selectinload
 
 from app.db.models import (
     Cargo,
+    DeliveryTask,
     CellType,
     StorageCell,
     Warehouse,
@@ -33,7 +34,7 @@ class WarehousePointAlreadyExistsError(Exception):
 
 
 class WarehousePointInUseError(Exception):
-    """A point cannot be deleted while a cargo is currently located there."""
+    """A point cannot be deleted while cargo or task history references it."""
 
 
 class WarehousePointService:
@@ -158,7 +159,15 @@ class WarehousePointService:
             .where(Cargo.current_point_id == point.id)
             .limit(1)
         )
-        if cargo_id is not None:
+        task_id = await self.session.scalar(
+            select(DeliveryTask.id)
+            .where(
+                (DeliveryTask.source_point_id == point.id)
+                | (DeliveryTask.destination_point_id == point.id)
+            )
+            .limit(1)
+        )
+        if cargo_id is not None or task_id is not None:
             raise WarehousePointInUseError
 
         # A point is only a logical marker on a free map cell. Deleting it must

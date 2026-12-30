@@ -1,8 +1,8 @@
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.db.models import Cargo, Rack, Warehouse
+from app.db.models import Cargo, DeliveryTask, Rack, Warehouse
 from app.services.generators.warehouse_generator import WarehouseGenerator
 
 
@@ -54,20 +54,21 @@ class WarehouseService:
                 selectinload(Warehouse.robots),
             )
             .where(Warehouse.id == warehouse_id)
+            .with_for_update()
         )
         warehouse = result.scalar_one_or_none()
 
         if warehouse is None:
             return False
 
-        # Remove inventory records before their referenced points, slots and
-        # robots are removed by the warehouse-level cascades.
-        cargos = await self.session.scalars(
-            select(Cargo).where(Cargo.warehouse_id == warehouse_id)
+        # Preserve FK order: task history references cargo, robots, points and
+        # rack slots; cargo records in turn reference current locations.
+        await self.session.execute(
+            delete(DeliveryTask).where(DeliveryTask.warehouse_id == warehouse_id)
         )
-        for cargo in cargos:
-            await self.session.delete(cargo)
-
+        await self.session.execute(
+            delete(Cargo).where(Cargo.warehouse_id == warehouse_id)
+        )
         await self.session.flush()
         await self.session.delete(warehouse)
         return True

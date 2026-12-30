@@ -2,7 +2,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.db.models import CellType, Rack, RackSlot, StorageCell, Warehouse
+from app.db.models import Cargo, CellType, DeliveryTask, Rack, RackSlot, StorageCell, Warehouse
 
 
 class WarehouseNotFoundError(Exception):
@@ -15,6 +15,10 @@ class RackOutOfBoundsError(Exception):
 
 class RackAreaUnavailableError(Exception):
     """At least one navigation cell is missing, blocked, or already occupied."""
+
+
+class RackInUseError(Exception):
+    """A rack cannot be deleted while cargo or task history references its slots."""
 
 
 class RackService:
@@ -147,6 +151,33 @@ class RackService:
         rack = result.scalar_one_or_none()
         if rack is None:
             return False
+
+        # Task creation locks the same slot rows. Waiting for these locks before
+        # checking history prevents a concurrent task from referencing a slot
+        # while its rack is being removed.
+        locked_slot_ids = await self.session.scalars(
+            select(RackSlot.id)
+            .where(RackSlot.rack_id == rack.id)
+            .order_by(RackSlot.id)
+            .with_for_update()
+        )
+        list(locked_slot_ids.all())
+        rack_slot_ids = select(RackSlot.id).where(RackSlot.rack_id == rack.id)
+        cargo_id = await self.session.scalar(
+            select(Cargo.id)
+            .where(Cargo.current_slot_id.in_(rack_slot_ids))
+            .limit(1)
+        )
+        task_id = await self.session.scalar(
+            select(DeliveryTask.id)
+            .where(
+                (DeliveryTask.source_slot_id.in_(rack_slot_ids))
+                | (DeliveryTask.destination_slot_id.in_(rack_slot_ids))
+            )
+            .limit(1)
+        )
+        if cargo_id is not None or task_id is not None:
+            raise RackInUseError
 
         for cell in list(rack.cells):
             cell.rack = None

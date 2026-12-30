@@ -1,7 +1,7 @@
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.models import CellType, Robot, RobotStatus, StorageCell, Warehouse
+from app.db.models import Cargo, CellType, DeliveryTask, Robot, RobotStatus, StorageCell, Warehouse
 
 
 class WarehouseNotFoundError(Exception):
@@ -30,6 +30,10 @@ class RobotAlreadyAtPositionError(Exception):
 
 class RobotBusyError(Exception):
     """A robot executing a task cannot be deleted."""
+
+
+class RobotInUseError(Exception):
+    """A robot referenced by current cargo or task history cannot be deleted."""
 
 
 class RobotService:
@@ -150,6 +154,19 @@ class RobotService:
 
         if robot.status == RobotStatus.BUSY:
             raise RobotBusyError
+
+        cargo_id = await self.session.scalar(
+            select(Cargo.id)
+            .where(Cargo.current_robot_id == robot.id)
+            .limit(1)
+        )
+        task_id = await self.session.scalar(
+            select(DeliveryTask.id)
+            .where(DeliveryTask.robot_id == robot.id)
+            .limit(1)
+        )
+        if cargo_id is not None or task_id is not None:
+            raise RobotInUseError
 
         await self.session.delete(robot)
         await self.session.flush()
