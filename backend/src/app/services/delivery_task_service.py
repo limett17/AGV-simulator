@@ -18,6 +18,7 @@ from app.db.models import (
     WarehousePoint,
     WarehousePointType,
 )
+from app.services.robot_movement_service import RobotMovementService
 
 
 class DeliveryTaskWarehouseNotFoundError(Exception):
@@ -259,6 +260,15 @@ class DeliveryTaskService:
         if active_task_id is not None:
             raise DeliveryTaskRobotUnavailableError
 
+        # Do not assign a robot that cannot reach the source. The route is
+        # recalculated on every movement step because other robots may move.
+        await RobotMovementService(self.session).ensure_route_exists(
+            warehouse_id=warehouse_id,
+            task=task,
+            robot=robot,
+            phase="source",
+        )
+
         task.robot_id = robot.id
         task.status = DeliveryTaskStatus.ASSIGNED
         task.assigned_at = datetime.now(timezone.utc)
@@ -279,6 +289,12 @@ class DeliveryTaskService:
         cargo = await self._get_cargo_locked(warehouse_id, task.cargo_id)
         robot = await self._get_robot_locked(warehouse_id, task.robot_id)
         self._ensure_cargo_is_at_source(cargo, task)
+        await RobotMovementService(self.session).ensure_robot_at_task_target(
+            warehouse_id=warehouse_id,
+            task=task,
+            robot=robot,
+            phase="source",
+        )
 
         cargo.current_point_id = None
         cargo.current_slot_id = None
@@ -306,6 +322,13 @@ class DeliveryTaskService:
             or cargo.current_robot_id != robot.id
         ):
             raise DeliveryTaskCargoLocationMismatchError
+
+        await RobotMovementService(self.session).ensure_robot_at_task_target(
+            warehouse_id=warehouse_id,
+            task=task,
+            robot=robot,
+            phase="destination",
+        )
 
         if task.destination_slot_id is not None:
             slots = await self._get_slots_locked(
@@ -356,6 +379,7 @@ class DeliveryTaskService:
         robot.status = RobotStatus.IDLE
         await self.session.flush()
         return task
+
 
     async def cancel_task(
         self,
