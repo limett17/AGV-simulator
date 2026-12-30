@@ -128,6 +128,28 @@ async def _create_inbound_task(
     )
 
 
+async def _move_until_arrived(
+    client: AsyncClient,
+    base_url: str,
+    *,
+    max_steps: int = 100,
+) -> dict:
+    for _ in range(max_steps):
+        response = await client.post(f"{base_url}/move")
+        assert response.status_code == 200, response.text
+        movement = response.json()
+        if movement["moved"]:
+            previous = movement["previous_position"]
+            current = movement["current_position"]
+            distance = abs(previous["x"] - current["x"]) + abs(
+                previous["y"] - current["y"]
+            )
+            assert distance == 1
+        if movement["arrived"]:
+            return movement
+    raise AssertionError(f"Robot did not reach task target in {max_steps} steps")
+
+
 async def _run_task_to_completion(
     client: AsyncClient,
     warehouse_id: int,
@@ -137,8 +159,10 @@ async def _run_task_to_completion(
     base_url = f"/warehouses/{warehouse_id}/delivery-tasks/{task_id}"
     assign = await client.post(f"{base_url}/assign", json={"robot_id": robot_id})
     assert assign.status_code == 200, assign.text
+    await _move_until_arrived(client, base_url)
     pickup = await client.post(f"{base_url}/pickup")
     assert pickup.status_code == 200, pickup.text
+    await _move_until_arrived(client, base_url)
     complete = await client.post(f"{base_url}/complete")
     assert complete.status_code == 200, complete.text
     return complete.json()
@@ -236,6 +260,12 @@ async def test_inbound_task_lifecycle_assigns_robot_picks_up_and_stores_cargo(
     persisted_cargo = await db_session.get(Cargo, cargo["id"])
     assert persisted_cargo.status == CargoStatus.AT_POINT
 
+    # The robot must travel to the unloading point before physical pickup.
+    early_pickup = await client.post(f"{base_url}/pickup")
+    assert early_pickup.status_code == 409
+    source_arrival = await _move_until_arrived(client, base_url)
+    assert source_arrival["arrived"] is True
+
     pickup = await client.post(f"{base_url}/pickup")
     assert pickup.status_code == 200, pickup.text
     assert pickup.json()["status"] == "in_transit"
@@ -245,6 +275,22 @@ async def test_inbound_task_lifecycle_assigns_robot_picks_up_and_stores_cargo(
     assert persisted_cargo.current_robot_id == robot_id
     assert persisted_cargo.current_point_id is None
     assert persisted_cargo.current_slot_id is None
+
+    early_complete = await client.post(f"{base_url}/complete")
+    assert early_complete.status_code == 409
+    assert early_complete.json() == {
+        "detail": "Robot has not reached the task destination"
+    }
+
+    destination_arrival = await _move_until_arrived(client, base_url)
+    assert destination_arrival["arrived"] is True
+    # The robot stops on an adjacent floor cell, never inside the rack footprint.
+    rack_position = (2, 2)
+    robot_position = destination_arrival["current_position"]
+    assert (robot_position["x"], robot_position["y"]) != rack_position
+    assert abs(robot_position["x"] - rack_position[0]) + abs(
+        robot_position["y"] - rack_position[1]
+    ) == 1
 
     complete = await client.post(f"{base_url}/complete")
     assert complete.status_code == 200, complete.text
@@ -450,6 +496,89 @@ async def test_task_rejects_non_delivery_destination_point(
     assert response.status_code == 409
     assert response.json() == {
         "detail": "Task destination point must be a delivery point"
+    }
+
+
+async def test_assign_rejects_unreachable_task_source(
+    client: AsyncClient,
+    db_session: AsyncSession,
+):
+    warehouse = await _create_warehouse(db_session)
+    unloading_point_id = await _create_point(
+        client, warehouse.id, point_type="unloading", x=0, y=0
+    )
+    delivery_point_id = await _create_point(
+        client, warehouse.id, point_type="delivery", x=1, y=0
+    )
+    cargo = await _register_cargo(client, warehouse.id, unloading_point_id)
+    robot_id = await _create_robot(client, warehouse.id)
+
+    # A full-height wall disconnects the robot (right side) from the source (left side).
+    wall_cells = await db_session.scalars(
+        select(StorageCell).where(
+            StorageCell.warehouse_id == warehouse.id,
+            StorageCell.x == 3,
+        )
+    )
+    for cell in wall_cells.all():
+        cell.is_blocked = True
+    await db_session.flush()
+
+    task = await client.post(
+        f"/warehouses/{warehouse.id}/delivery-tasks/",
+        json={
+            "cargo_id": cargo["id"],
+            "task_type": "inbound",
+            "source_point_id": unloading_point_id,
+            "destination_point_id": delivery_point_id,
+        },
+    )
+    assert task.status_code == 201, task.text
+
+    assign = await client.post(
+        f"/warehouses/{warehouse.id}/delivery-tasks/{task.json()['id']}/assign",
+        json={"robot_id": robot_id},
+    )
+
+    assert assign.status_code == 409
+    assert assign.json() == {"detail": "No free route to the task source exists"}
+    persisted_task = await db_session.get(DeliveryTask, task.json()["id"])
+    robot = await db_session.get(Robot, robot_id)
+    assert persisted_task.status == DeliveryTaskStatus.QUEUED
+    assert persisted_task.robot_id is None
+    assert robot.status == RobotStatus.IDLE
+
+
+async def test_move_endpoint_requires_assigned_task(
+    client: AsyncClient,
+    db_session: AsyncSession,
+):
+    warehouse = await _create_warehouse(db_session)
+    unloading_point_id = await _create_point(
+        client, warehouse.id, point_type="unloading", x=0, y=0
+    )
+    delivery_point_id = await _create_point(
+        client, warehouse.id, point_type="delivery", x=1, y=0
+    )
+    cargo = await _register_cargo(client, warehouse.id, unloading_point_id)
+    task = await client.post(
+        f"/warehouses/{warehouse.id}/delivery-tasks/",
+        json={
+            "cargo_id": cargo["id"],
+            "task_type": "inbound",
+            "source_point_id": unloading_point_id,
+            "destination_point_id": delivery_point_id,
+        },
+    )
+    assert task.status_code == 201, task.text
+
+    movement = await client.post(
+        f"/warehouses/{warehouse.id}/delivery-tasks/{task.json()['id']}/move"
+    )
+
+    assert movement.status_code == 409
+    assert movement.json() == {
+        "detail": "Task must be assigned and have a robot before movement"
     }
 
 
