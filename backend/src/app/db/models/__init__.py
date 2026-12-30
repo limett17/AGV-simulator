@@ -4,6 +4,7 @@ from .rack import Rack
 from .rack_slot import RackSlot
 from .warehouse_point import WarehousePoint, WarehousePointType
 from .robot import Robot, RobotStatus
+from .cargo import Cargo, CargoStatus
 
 __all__ = [
     "Warehouse",
@@ -15,4 +16,6 @@ __all__ = [
     "WarehousePointType",
     "Robot",
     "RobotStatus",
+    "Cargo",
+    "CargoStatus",
 ]
