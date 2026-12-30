@@ -32,7 +32,7 @@ class RackService:
         slot_rows: int,
         slot_columns: int,
         slot_levels: int,
-        slot_capacity_units: int,
+        slot_capacity_packages: int,
     ) -> Rack:
         # Serializes rack placement/removal operations within the same warehouse.
         warehouse_result = await self.session.execute(
@@ -80,7 +80,7 @@ class RackService:
                 row_index=row_index,
                 column_index=column_index,
                 level_index=level_index,
-                capacity_units=slot_capacity_units,
+                capacity_packages=slot_capacity_packages,
             )
             for level_index in range(slot_levels)
             for row_index in range(slot_rows)
