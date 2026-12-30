@@ -12,7 +12,7 @@ class RackCreate(BaseModel):
     slot_rows: int = Field(gt=0)
     slot_columns: int = Field(gt=0)
     slot_levels: int = Field(gt=0)
-    slot_capacity_units: int = Field(gt=0)
+    slot_capacity_packages: int = Field(gt=0)
 
 
 class RackSlotResponse(BaseModel):
@@ -22,10 +22,7 @@ class RackSlotResponse(BaseModel):
     row_index: int
     column_index: int
     level_index: int
-    capacity_units: int
-    quantity_units: int
-    reserved_in_units: int
-    reserved_out_units: int
+    capacity_packages: int
 
 
 class RackResponse(BaseModel):
