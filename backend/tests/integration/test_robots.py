@@ -187,7 +187,7 @@ async def test_create_robot_on_rack_footprint_returns_409(
             "slot_rows": 1,
             "slot_columns": 1,
             "slot_levels": 1,
-            "slot_capacity_units": 10,
+            "slot_capacity_packages": 10,
         },
     )
     assert rack_response.status_code == 201, rack_response.text

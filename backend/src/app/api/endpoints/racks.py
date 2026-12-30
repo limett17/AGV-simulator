@@ -34,7 +34,7 @@ async def create_rack(
             slot_rows=data.slot_rows,
             slot_columns=data.slot_columns,
             slot_levels=data.slot_levels,
-            slot_capacity_units=data.slot_capacity_units,
+            slot_capacity_packages=data.slot_capacity_packages,
         )
     except WarehouseNotFoundError:
         raise HTTPException(

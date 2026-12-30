@@ -35,7 +35,7 @@ def _rack_payload(**overrides: int) -> dict[str, int]:
         "slot_rows": 3,
         "slot_columns": 2,
         "slot_levels": 2,
-        "slot_capacity_units": 10,
+        "slot_capacity_packages": 10,
     }
     payload.update(overrides)
     return payload
@@ -66,10 +66,10 @@ async def test_create_rack_creates_slots_and_blocks_map_cells(
 
     slots = rack_data["slots"]
     assert len(slots) == 3 * 2 * 2
-    assert all(slot["capacity_units"] == 10 for slot in slots)
-    assert all(slot["quantity_units"] == 0 for slot in slots)
-    assert all(slot["reserved_in_units"] == 0 for slot in slots)
-    assert all(slot["reserved_out_units"] == 0 for slot in slots)
+    assert all(slot["capacity_packages"] == 10 for slot in slots)
+    assert all("quantity_units" not in slot for slot in slots)
+    assert all("reserved_in_units" not in slot for slot in slots)
+    assert all("reserved_out_units" not in slot for slot in slots)
 
     positions = {
         (slot["row_index"], slot["column_index"], slot["level_index"])

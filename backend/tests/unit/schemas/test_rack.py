@@ -13,7 +13,7 @@ def _valid_payload() -> dict[str, int]:
         "slot_rows": 3,
         "slot_columns": 2,
         "slot_levels": 2,
-        "slot_capacity_units": 10,
+        "slot_capacity_packages": 10,
     }
 
 
@@ -27,7 +27,7 @@ def _valid_payload() -> dict[str, int]:
         ("slot_rows", 0),
         ("slot_columns", 0),
         ("slot_levels", 0),
-        ("slot_capacity_units", 0),
+        ("slot_capacity_packages", 0),
     ],
 )
 def test_rack_create_rejects_invalid_dimensions(field: str, invalid_value: int):
