@@ -10,6 +10,7 @@ from app.db.models import (
     RobotStatus,
     WarehousePointType,
 )
+from app.services.robot_movement_service import RobotMovementService
 from app.services.delivery_task_service import (
     DeliveryTaskCargoAlreadyActiveError,
     DeliveryTaskCargoLocationMismatchError,
@@ -19,6 +20,21 @@ from app.services.delivery_task_service import (
     DeliveryTaskService,
     DeliveryTaskWarehouseNotFoundError,
 )
+
+
+@pytest.fixture(autouse=True)
+def stub_navigation(monkeypatch):
+    """Keep DeliveryTaskService unit tests focused on task business rules."""
+    monkeypatch.setattr(
+        RobotMovementService,
+        "ensure_route_exists",
+        AsyncMock(return_value=None),
+    )
+    monkeypatch.setattr(
+        RobotMovementService,
+        "ensure_robot_at_task_target",
+        AsyncMock(return_value=None),
+    )
 
 
 def scalar_rows(values):
