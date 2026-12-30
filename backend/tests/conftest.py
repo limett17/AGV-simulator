@@ -5,6 +5,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from app.core.config import settings
 from app.db.base import Base
 from app.db.models import (
+    Cargo,
+    CargoStatus,
     Rack,
     RackSlot,
     Robot,
