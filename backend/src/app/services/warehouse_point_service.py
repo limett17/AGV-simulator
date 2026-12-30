@@ -3,6 +3,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.db.models import (
+    Cargo,
     CellType,
     StorageCell,
     Warehouse,
@@ -29,6 +30,10 @@ class WarehousePointCellUnavailableError(Exception):
 
 class WarehousePointAlreadyExistsError(Exception):
     """A point of the same type already exists on this map cell."""
+
+
+class WarehousePointInUseError(Exception):
+    """A point cannot be deleted while a cargo is currently located there."""
 
 
 class WarehousePointService:
@@ -147,6 +152,14 @@ class WarehousePointService:
         )
         if point is None:
             return False
+
+        cargo_id = await self.session.scalar(
+            select(Cargo.id)
+            .where(Cargo.current_point_id == point.id)
+            .limit(1)
+        )
+        if cargo_id is not None:
+            raise WarehousePointInUseError
 
         # A point is only a logical marker on a free map cell. Deleting it must
         # not change the StorageCell's passability or rack association.
