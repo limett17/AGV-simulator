@@ -15,6 +15,7 @@ from app.services.warehouse_point_service import (
     WarehousePointCellNotFoundError,
     WarehousePointCellUnavailableError,
     WarehousePointOutOfBoundsError,
+    WarehousePointInUseError,
 )
 
 
@@ -102,6 +103,11 @@ async def delete_warehouse_point(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Warehouse not found",
+        ) from None
+    except WarehousePointInUseError:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Cannot delete a point while cargo is currently located there",
         ) from None
 
     if not deleted:
