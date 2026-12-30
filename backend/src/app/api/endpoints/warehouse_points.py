@@ -107,7 +107,7 @@ async def delete_warehouse_point(
     except WarehousePointInUseError:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="Cannot delete a point while cargo is currently located there",
+            detail="Cannot delete a point referenced by cargo or delivery task history",
         ) from None
 
     if not deleted:

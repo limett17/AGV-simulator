@@ -5,6 +5,7 @@ from app.schemas.robot import RobotCreate, RobotResponse
 from app.services.robot_service import (
     RobotAlreadyAtPositionError,
     RobotBusyError,
+    RobotInUseError,
     RobotPositionCellNotFoundError,
     RobotPositionOutOfBoundsError,
     RobotPositionUnavailableError,
@@ -119,6 +120,11 @@ async def delete_robot(
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="A robot executing a task cannot be deleted",
+        ) from None
+    except RobotInUseError:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="A robot referenced by cargo or delivery task history cannot be deleted",
         ) from None
 
     if not deleted:

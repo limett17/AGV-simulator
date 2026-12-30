@@ -4,6 +4,7 @@ from app.api.dependencies.rack import RackServiceDep, TransactionalRackServiceDe
 from app.schemas.rack import RackCreate, RackResponse
 from app.services.rack_service import (
     RackAreaUnavailableError,
+    RackInUseError,
     RackOutOfBoundsError,
     WarehouseNotFoundError,
 )
@@ -83,6 +84,11 @@ async def delete_rack(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Warehouse not found",
+        ) from None
+    except RackInUseError:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Cannot delete a rack referenced by cargo or delivery task history",
         ) from None
 
     if not deleted:
