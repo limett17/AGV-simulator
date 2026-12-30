@@ -1,6 +1,6 @@
 from typing import TYPE_CHECKING
 
-from sqlalchemy import CheckConstraint, ForeignKey, UniqueConstraint, text
+from sqlalchemy import CheckConstraint, ForeignKey, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -30,22 +30,9 @@ class RackSlot(Base):
     column_index: Mapped[int] = mapped_column(nullable=False)
     level_index: Mapped[int] = mapped_column(nullable=False)
 
-    capacity_units: Mapped[int] = mapped_column(nullable=False)
-    quantity_units: Mapped[int] = mapped_column(
-        nullable=False,
-        default=0,
-        server_default=text("0"),
-    )
-    reserved_in_units: Mapped[int] = mapped_column(
-        nullable=False,
-        default=0,
-        server_default=text("0"),
-    )
-    reserved_out_units: Mapped[int] = mapped_column(
-        nullable=False,
-        default=0,
-        server_default=text("0"),
-    )
+    # Maximum number of physical cargo packages that can be stored in this slot.
+    # Occupancy and incoming reservations will be derived from Cargo/DeliveryTask.
+    capacity_packages: Mapped[int] = mapped_column(nullable=False)
 
     rack: Mapped["Rack"] = relationship(
         "Rack",
@@ -63,16 +50,5 @@ class RackSlot(Base):
         CheckConstraint("row_index >= 0", name="ck_rack_slot_row_non_negative"),
         CheckConstraint("column_index >= 0", name="ck_rack_slot_column_non_negative"),
         CheckConstraint("level_index >= 0", name="ck_rack_slot_level_non_negative"),
-        CheckConstraint("capacity_units > 0", name="ck_rack_slot_capacity_positive"),
-        CheckConstraint("quantity_units >= 0", name="ck_rack_slot_quantity_non_negative"),
-        CheckConstraint("reserved_in_units >= 0", name="ck_rack_slot_reserved_in_non_negative"),
-        CheckConstraint("reserved_out_units >= 0", name="ck_rack_slot_reserved_out_non_negative"),
-        CheckConstraint(
-            "quantity_units + reserved_in_units <= capacity_units",
-            name="ck_rack_slot_capacity_not_exceeded",
-        ),
-        CheckConstraint(
-            "reserved_out_units <= quantity_units",
-            name="ck_rack_slot_reserved_out_not_exceeded",
-        ),
+        CheckConstraint("capacity_packages > 0", name="ck_rack_slot_capacity_packages_positive"),
     )
