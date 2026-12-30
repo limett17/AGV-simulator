@@ -315,7 +315,7 @@ async def test_cannot_delete_unloading_point_while_cargo_is_there(
 
     assert delete_response.status_code == 409
     assert delete_response.json() == {
-        "detail": "Cannot delete a point while cargo is currently located there"
+        "detail": "Cannot delete a point referenced by cargo or delivery task history"
     }
 
 
