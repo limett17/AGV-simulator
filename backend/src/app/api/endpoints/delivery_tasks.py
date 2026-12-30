@@ -1,10 +1,12 @@
 from fastapi import APIRouter, HTTPException, Query, status
 
+from app.api.dependencies.robot_movement import TransactionalRobotMovementServiceDep
 from app.api.dependencies.delivery_task import (
     DeliveryTaskServiceDep,
     TransactionalDeliveryTaskServiceDep,
 )
 from app.db.models import DeliveryTaskStatus, DeliveryTaskType
+from app.schemas.robot_movement import RobotMovementResponse
 from app.schemas.delivery_task import (
     DeliveryTaskAssign,
     DeliveryTaskCreate,
@@ -28,6 +30,16 @@ from app.services.delivery_task_service import (
     DeliveryTaskSourceSlotNotFoundError,
     DeliveryTaskWarehouseNotFoundError,
     DeliveryTaskReservationLostError,
+)
+from app.services.robot_movement_service import (
+    RobotMovementNoPathError,
+    RobotMovementRobotNotFoundError,
+    RobotMovementRobotUnavailableError,
+    RobotMovementTargetNotFoundError,
+    RobotMovementTaskNotActiveError,
+    RobotMovementTaskNotFoundError,
+    RobotMovementWarehouseNotFoundError,
+    RobotNotAtTaskTargetError,
 )
 
 
@@ -171,6 +183,47 @@ async def assign_delivery_task(
             status_code=409,
             detail="Task cannot be assigned in its current status",
         ) from None
+    except RobotMovementNoPathError:
+        raise HTTPException(
+            status_code=409,
+            detail="No free route to the task source exists",
+        ) from None
+
+
+@router.post("/{task_id}/move", response_model=RobotMovementResponse)
+async def move_delivery_task_robot_one_step(
+    warehouse_id: int,
+    task_id: int,
+    service: TransactionalRobotMovementServiceDep,
+) -> RobotMovementResponse:
+    try:
+        return await service.move_towards_task_target(warehouse_id, task_id)
+    except RobotMovementWarehouseNotFoundError:
+        raise HTTPException(status_code=404, detail="Warehouse not found") from None
+    except RobotMovementTaskNotFoundError:
+        raise HTTPException(status_code=404, detail="Delivery task not found") from None
+    except RobotMovementRobotNotFoundError:
+        raise HTTPException(status_code=404, detail="Assigned robot not found") from None
+    except RobotMovementRobotUnavailableError:
+        raise HTTPException(
+            status_code=409,
+            detail="Assigned robot is not available",
+        ) from None
+    except RobotMovementTargetNotFoundError:
+        raise HTTPException(
+            status_code=404,
+            detail="Task source or destination not found",
+        ) from None
+    except RobotMovementTaskNotActiveError:
+        raise HTTPException(
+            status_code=409,
+            detail="Task must be assigned and have a robot before movement",
+        ) from None
+    except RobotMovementNoPathError:
+        raise HTTPException(
+            status_code=409,
+            detail="No free route to the current task target exists",
+        ) from None
 
 
 @router.post("/{task_id}/pickup", response_model=DeliveryTaskResponse)
@@ -198,6 +251,16 @@ async def confirm_delivery_task_pickup(
         raise HTTPException(
             status_code=409,
             detail="Task cannot be picked up in its current status",
+        ) from None
+    except RobotMovementRobotUnavailableError:
+        raise HTTPException(
+            status_code=409,
+            detail="Assigned robot is not available",
+        ) from None
+    except RobotNotAtTaskTargetError:
+        raise HTTPException(
+            status_code=409,
+            detail="Robot has not reached the task source",
         ) from None
 
 
@@ -232,6 +295,16 @@ async def complete_delivery_task(
         raise HTTPException(
             status_code=409,
             detail="Task cannot be completed in its current status",
+        ) from None
+    except RobotMovementRobotUnavailableError:
+        raise HTTPException(
+            status_code=409,
+            detail="Assigned robot is not available",
+        ) from None
+    except RobotNotAtTaskTargetError:
+        raise HTTPException(
+            status_code=409,
+            detail="Robot has not reached the task destination",
         ) from None
 
 
